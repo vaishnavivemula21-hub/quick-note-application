@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Note Application</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="container">
+        <h1>Quick Note Application</h1>
+        <p class="subtitle">Write, save, and view your notes.</p>
+
+        <form id="noteForm">
+            <label for="noteInput">Your note</label>
+            <textarea id="noteInput" placeholder="Write your note here..." required></textarea>
+            <button id="saveButton" type="submit">Save Note</button>
+        </form>
+
+        <p id="message" role="status" aria-live="polite"></p>
+        <h2>Saved Notes</h2>
+        <section id="notesList" aria-live="polite">
+            <p>Loading notes...</p>
+        </section>
+    </main>
+
+    <script>
+        const form = document.getElementById("noteForm");
+        const input = document.getElementById("noteInput");
+        const message = document.getElementById("message");
+        const notesList = document.getElementById("notesList");
+        const saveButton = document.getElementById("saveButton");
+
+        async function loadNotes() {
+            try {
+                const response = await fetch("/notes");
+                if (!response.ok) throw new Error("Could not load notes.");
+                const notes = await response.json();
+                notesList.replaceChildren();
+
+                if (notes.length === 0) {
+                    const empty = document.createElement("p");
+                    empty.textContent = "No notes saved yet.";
+                    notesList.appendChild(empty);
+                    return;
+                }
+
+                notes.forEach(note => {
+                    const card = document.createElement("article");
+                    card.className = "note-card";
+
+                    const content = document.createElement("p");
+                    content.textContent = note.text;
+
+                    const date = document.createElement("small");
+                    date.textContent = new Date(note.created_at).toLocaleString();
+
+                    card.append(content, date);
+                    notesList.appendChild(card);
+                });
+            } catch (error) {
+                notesList.textContent = "Unable to load notes. Please refresh the page.";
+            }
+        }
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            message.textContent = "";
+            saveButton.disabled = true;
+
+            try {
+                const response = await fetch("/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: input.value })
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    message.textContent = result.error || "Could not save note.";
+                    message.className = "error";
+                    return;
+                }
+
+                message.textContent = result.message;
+                message.className = "success";
+                input.value = "";
+                await loadNotes();
+            } catch (error) {
+                message.textContent = "Something went wrong. Please try again.";
+                message.className = "error";
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+
+        loadNotes();
+    </script>
+</body>
+</html>
